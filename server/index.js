@@ -1,6 +1,6 @@
 const express = require('express');
 const cors = require('cors');
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
 const path = require('path');
 require('dotenv').config();
 
@@ -8,15 +8,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const transporter = nodemailer.createTransport({
-  host: 'smtp.gmail.com',
-  port: 587,
-  secure: false,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 app.post('/api/contact', async (req, res) => {
   const { name, email, message } = req.body;
@@ -25,22 +17,23 @@ app.post('/api/contact', async (req, res) => {
     return res.status(400).json({ error: 'Name and email are required.' });
   }
 
-  const mailOptions = {
-    from: process.env.EMAIL_USER,
-    to: process.env.EMAIL_USER,
-    subject: `New Landing Page Lead from ${name}`,
-    text: `Name: ${name}\nEmail: ${email}\nMessage: ${message}`,
-  };
-
   try {
-    await transporter.sendMail(mailOptions);
-    res.status(200).json({
+    await resend.emails.send({
+      from: 'onboarding@resend.dev',
+      to: process.env.EMAIL_USER,
+      subject: `New Landing Page Lead from ${name}`,
+      text: `Name: ${name}\nEmail: ${email}\nMessage: ${message}`,
+    });
+
+    return res.status(200).json({
       success: true,
       message: 'Thank you! Your message has been sent.',
     });
   } catch (error) {
-    console.error('Email Error:', error);
-    res.status(500).json({ error: 'Failed to send message. Please try again.' });
+    console.error('Resend Error:', error);
+    return res.status(500).json({
+      error: error.message || 'Failed to send message. Please try again.',
+    });
   }
 });
 
